@@ -56,44 +56,37 @@ GRANT ALL ON SCHEMA public TO captia_user;
 (Es exactamente lo que hace `deploy/init-db.sh` cuando se usa el perfil `db` del `docker-compose.yml`
 en vez del Postgres propio de EasyPanel.)
 
-## 4. Cargar el esquema (obligatorio, una vez)
-Como el rol `captia_user` recién creado, para que sea dueño de las tablas:
+## 4. Cargar el esquema y los datos — un solo comando
+Hay un script que hace todo esto de una vez: aplica `db/schema.sql`, las migraciones `001` a `008` en
+orden (todo idempotente — repetirlo no hace daño), y carga el censo de Madrid, OpenStreetMap y las 50
+empresas de la demo.
+
+**Antes de correrlo**: entrar a la app ya desplegada y crear una cuenta (registrarse normal) — el script
+necesita ese correo para asociarle las empresas de la demo.
 
 ```bash
-psql "postgres://captia_user:<clave>@<host>:5432/captia_db" -f db/schema.sql
+DATABASE_URL="postgres://captia_user:<clave>@<host>:5432/captia_db" \
+  node deploy/preparar-produccion.mjs --email=<correo-de-la-cuenta-recién-creada>
 ```
 
-Luego las migraciones, en orden (todas son idempotentes — repetirlas no hace daño):
+Qué hace, en orden:
+1. Aplica `db/schema.sql` (si el Postgres no tiene la extensión `pgvector`, sigue sin ella — hoy ninguna
+   función de la app la usa, así que no afecta nada).
+2. Aplica las migraciones `db/migraciones/*.sql`.
+3. `censo:importar` y `osm:importar` — datos abiertos de Madrid (censo de locales + OpenStreetMap),
+   pueden tardar varios minutos, son ~215 MB en streaming.
+4. `datos:cargar` — las 50 empresas de la demo, asociadas a la cuenta del `--email` indicado.
 
-```bash
-for f in db/migraciones/*.sql; do
-  psql "postgres://captia_user:<clave>@<host>:5432/captia_db" -f "$f"
-done
-```
+Probado de punta a punta contra una base de pruebas local (sin privilegios de superusuario, igual que
+el rol `captia_user` en producción): 173.044 filas de censo, 13.787 elementos de OSM, 50 empresas — todo
+correcto. Es seguro repetirlo si algo falla a mitad de camino.
 
-(`db/schema.sql` ya trae todo al día hasta donde estaba cuando se escribió; las migraciones `001` a
-`008` añaden lo que se fue sumando después. Si `schema.sql` ya incluye alguna, el `IF NOT EXISTS` de
-cada migración hace que no pase nada al repetirla.)
+Las fuentes web que carga `datos:cargar` quedan sin leer todavía — el servicio **Worker** las lee en su
+primer ciclo. Las alertas de "cambio detectado" que se ven en la demo local **no se copian**: en EasyPanel
+se generarán solas con el tiempo, a medida que el worker detecte cambios reales. Las primeras horas tras
+desplegar, es normal ver pocas o ninguna alerta todavía.
 
-## 5. Cargar los datos (opcional, hace que la demo se vea viva desde el primer minuto)
-Con la `DATABASE_URL` de producción (la del rol `captia_user`, nunca con el rol superusuario):
-
-```bash
-DATABASE_URL="postgres://captia_user:<clave>@<host>:5432/captia_db" npm run censo:importar
-DATABASE_URL="postgres://captia_user:<clave>@<host>:5432/captia_db" npm run osm:importar
-DATABASE_URL="postgres://captia_user:<clave>@<host>:5432/captia_db" npm run datos:cargar -- --email=<correo-de-la-cuenta-ya-creada> --subir-plan
-```
-
-- `censo:importar` y `osm:importar` descargan datos abiertos de Madrid (censo de locales + OpenStreetMap)
-  — pueden tardar varios minutos, son ~215 MB en streaming.
-- `datos:cargar` necesita que la cuenta del correo indicado ya exista (crearla primero entrando a la app
-  desplegada y registrándose). Es idempotente: se puede repetir sin duplicar nada.
-- Las fuentes web que carga `datos:cargar` quedan sin leer todavía — el servicio **Worker** las lee en
-  su primer ciclo. Las alertas de "cambio detectado" que se ven en la demo local **no se copian**: en
-  EasyPanel se generarán solas con el tiempo, a medida que el worker detecte cambios reales. Las primeras
-  horas tras desplegar, es normal ver pocas o ninguna alerta todavía.
-
-## 6. Comprobar que quedó bien
+## 5. Comprobar que quedó bien
 ```bash
 deploy/comprobar.sh https://<dominio-de-la-app> <clave-de-api-creada-en-la-app>
 ```
