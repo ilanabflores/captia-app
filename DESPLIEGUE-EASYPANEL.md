@@ -18,6 +18,13 @@ Mismo código, tres builds distintos, en la misma red que el Postgres:
 Sin el servicio **Runs** los scrapers manuales y programados se quedan «En cola» para siempre.
 Sin el servicio **Worker** las empresas seguidas nunca se vuelven a leer.
 
+**Importante — activar "Auto Deploy" en los tres**: por defecto, si después se sube una corrección al
+repositorio de GitHub, el servidor se queda con la versión vieja hasta que alguien entre a EasyPanel y le
+dé "Rebuild" a mano. Casi todos los paneles como EasyPanel tienen una opción (suele llamarse "Auto Deploy"
+o "Watch Paths") para que, en vez de eso, cada actualización en GitHub reconstruya el servicio solo. Vale
+la pena activarla en los tres servicios al crearlos, para no tener que acordarse de reconstruir a mano
+cada vez que se corrija algo.
+
 **Importante — por qué solo una réplica del worker:** el límite de "no más de una petición cada
 `SCRAPER_RETARDO_MS` (5 s) al mismo dominio" se guarda en memoria de cada proceso
 (`worker/fetcher.ts`). Con dos réplicas, cada una tiene su propio contador — dos fuentes del mismo
