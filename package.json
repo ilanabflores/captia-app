@@ -1,0 +1,51 @@
+{
+  "name": "captia-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:schema": "psql \"$DATABASE_URL\" -f db/schema.sql",
+    "worker": "tsx worker/index.ts",
+    "probar": "tsx worker/probar.ts",
+    "test": "tsx worker/test.ts",
+    "runs": "tsx worker/runs.ts",
+    "test:plataforma": "tsx worker/test-plataforma.ts",
+    "censo:importar": "tsx worker/importar-censo.ts",
+    "test:censo": "tsx worker/test-censo.ts",
+    "osm:importar": "tsx worker/importar-osm.ts",
+    "test:enriquecer": "tsx worker/test-enriquecer.ts",
+    "test:resenas": "tsx worker/test-resenas.ts",
+    "test:mcp": "tsx worker/test-mcp.ts",
+    "test:redes": "tsx worker/test-redes.ts",
+    "test:empresas": "tsx worker/test-empresas.ts",
+    "datos:cargar": "tsx worker/cargar-datos-reales.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cheerio": "^1.2.0",
+    "next": "^15.1.0",
+    "next-auth": "^5.0.0-beta.25",
+    "nodemailer": "^8.0.11",
+    "pg": "^8.13.1",
+    "playwright-core": "^1.66.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "robots-parser": "^3.1.2",
+    "tsx": "^4.23.16",
+    "turndown": "^7.2.5",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/turndown": "^5.0.6",
+    "typescript": "^5.7.2"
+  }
+}

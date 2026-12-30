@@ -1,0 +1,69 @@
+# Despliegue completo en un servidor con Docker (VPS): app + ejecutor de runs + worker + HTTPS automático con Caddy.
+#   1) cp .env.produccion.example .env.produccion   y rellénalo
+#   2) docker compose --env-file .env.produccion up -d --build
+# Si ya tienes Postgres (EasyPanel, Supabase, etc.), usa su DATABASE_URL y no actives el perfil «db».
+# Si no: añade --profile db y pon DATABASE_URL=postgres://captia_user:<CLAVE_APP>@db:5432/captia_db
+x-comun: &comun
+  env_file: .env.produccion
+  restart: unless-stopped
+  networks: [captia]
+
+services:
+  app:
+    <<: *comun
+    build: { context: ., dockerfile: Dockerfile }
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Ejecuta los runs (cola), programaciones, webhooks y el refresco de redes cada 6 h. Sin este servicio los runs se quedan «En cola».
+  runs:
+    <<: *comun
+    build: { context: ., dockerfile: Dockerfile.worker }
+    command: ["npx", "tsx", "worker/runs.ts"]
+
+  # Lee las webs de los competidores y detecta cambios. UNA sola réplica (el retardo por dominio se lleva en memoria).
+  worker:
+    <<: *comun
+    build: { context: ., dockerfile: Dockerfile.worker }
+    healthcheck:
+      test: ["CMD", "npx", "tsx", "worker/salud.ts"]
+      interval: 5m
+      timeout: 10s
+      start_period: 2m
+      retries: 2
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMINIO: ${DOMINIO:?Pon DOMINIO=captia.tudominio.com en .env.produccion}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_datos:/data
+      - caddy_config:/config
+    depends_on: [app]
+    networks: [captia]
+
+  # Opcional (--profile db): Postgres con pgvector. El rol de la app NO es superusuario, así que el aislamiento por organización (RLS) funciona.
+  db:
+    profiles: ["db"]
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Pon POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: captia_db
+      CAPTIA_APP_PASSWORD: ${CAPTIA_APP_PASSWORD:?Pon CAPTIA_APP_PASSWORD}
+    volumes:
+      - db_datos:/var/lib/postgresql/data
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+      - ./db/schema.sql:/schema.sql:ro
+    networks: [captia]
+
+volumes: { caddy_datos: {}, caddy_config: {}, db_datos: {} }
+networks: { captia: {} }

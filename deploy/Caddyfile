@@ -1,0 +1,9 @@
+# Caddy obtiene y renueva solo el certificado HTTPS de $DOMINIO (el DNS debe apuntar ya a este servidor y los puertos 80/443 estar abiertos).
+{$DOMINIO} {
+	encode gzip
+	# El MCP y la API devuelven JSON normal; no hace falta nada especial.
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy app:3000
+}
