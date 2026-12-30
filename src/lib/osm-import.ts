@@ -129,7 +129,9 @@ export async function importarOsm(o: { bbox?: [number, number, number, number]; 
   try {
     let lista: Elemento[];
     if (o.fuente) {
-      lista = (JSON.parse(fs.readFileSync(o.fuente, "utf8")) as { elements?: Elemento[] }).elements ?? [];
+      // Solo para pruebas locales (worker/importar-osm.ts, nunca desde la API): le dice al bundler
+      // de Next que no rastree el proyecto entero por esta lectura dinámica de archivo.
+      lista = (JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ o.fuente, "utf8")) as { elements?: Elemento[] }).elements ?? [];
       if (!Array.isArray(lista)) throw new Error("El fichero no es una respuesta de Overpass (falta «elements»)");
     } else {
       log("Pidiendo los datos a Overpass (puede tardar varios minutos)…");
