@@ -1,5 +1,5 @@
 // Contrato de un Actor (como en Apify): una función con entrada validada que escribe resultados en un dataset.
-import type { ZodTypeAny } from "zod";
+import type { ZodType } from "zod";
 
 export type Campo = {
   nombre: string;
@@ -33,7 +33,7 @@ export type Actor<I = any> = {
   nombre: string;
   descripcion: string;
   categoria: "web" | "empresas" | "redes";
-  esquema: ZodTypeAny;
+  esquema: ZodType<I>;
   campos: Campo[];
   /** Ejemplo de entrada para la documentación de la API. */
   ejemplo: Record<string, unknown>;
